@@ -1,0 +1,21 @@
+version: "3.9"
+
+services:
+  transformer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mini_transformer
+    ports:
+      # Flask API + static files served on port 5000
+      - "5000:5000"
+    volumes:
+      # Persist only the trained model checkpoint
+      - model_data:/app/model_storage
+    environment:
+      - PYTHONUNBUFFERED=1   # see logs in real time
+    restart: unless-stopped
+
+volumes:
+  model_data:
+    driver: local

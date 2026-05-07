@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini Transformer — Next Word Prediction</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Background grid -->
+  <div class="bg-grid"></div>
+
+  <header>
+    <div class="logo">
+      <span class="logo-bracket">[</span>
+      <span class="logo-text">TRANSFORMER</span>
+      <span class="logo-bracket">]</span>
+    </div>
+    <div class="header-meta">
+      <span id="status-dot" class="dot dot--loading"></span>
+      <span id="status-text">connecting…</span>
+      <span class="sep">|</span>
+      <span id="vocab-count">vocab: —</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- ── LEFT PANEL: Architecture Info ── -->
+    <aside class="arch-panel">
+      <h2 class="panel-title">Architecture</h2>
+      <div class="arch-diagram">
+        <div class="arch-layer layer-out">
+          <span class="layer-name">Output Probs</span>
+          <span class="layer-tag">Softmax</span>
+        </div>
+        <div class="arch-arrow">↑</div>
+        <div class="arch-layer layer-head">
+          <span class="layer-name">Linear Head</span>
+          <span class="layer-tag">→ vocab</span>
+        </div>
+        <div class="arch-arrow">↑</div>
+        <div class="arch-layer layer-ln">
+          <span class="layer-name">LayerNorm</span>
+          <span class="layer-tag">final</span>
+        </div>
+        <div class="arch-arrow">↑</div>
+        <div class="arch-layer layer-block">
+          <span class="layer-name">Transformer Block ×3</span>
+          <div class="sub-layers">
+            <span>Pre-LN + MHA</span>
+            <span>Pre-LN + FFN</span>
+            <span>Residuals</span>
+          </div>
+        </div>
+        <div class="arch-arrow">↑</div>
+        <div class="arch-layer layer-pe">
+          <span class="layer-name">Positional Encoding</span>
+          <span class="layer-tag">sinusoidal</span>
+        </div>
+        <div class="arch-arrow">↑</div>
+        <div class="arch-layer layer-emb">
+          <span class="layer-name">Token Embedding</span>
+          <span class="layer-tag">d_model=64</span>
+        </div>
+        <div class="arch-arrow">↑</div>
+        <div class="arch-layer layer-in">
+          <span class="layer-name">Input Tokens</span>
+          <span class="layer-tag">word-level</span>
+        </div>
+      </div>
+
+      <div class="hyperparams">
+        <h3>Hyperparams</h3>
+        <table>
+          <tr><td>d_model</td><td>64</td></tr>
+          <tr><td>n_heads</td><td>4</td></tr>
+          <tr><td>n_layers</td><td>3</td></tr>
+          <tr><td>d_ff</td><td>256</td></tr>
+          <tr><td>seq_len</td><td>12</td></tr>
+          <tr><td>dropout</td><td>0.1</td></tr>
+          <tr><td>optimizer</td><td>AdamW</td></tr>
+          <tr><td>scheduler</td><td>CosineAnneal</td></tr>
+        </table>
+      </div>
+    </aside>
+
+    <!-- ── CENTRE PANEL: Interactive Demo ── -->
+    <section class="demo-panel">
+      <div class="tabs">
+        <button class="tab tab--active" data-tab="predict">Next Word</button>
+        <button class="tab" data-tab="generate">Generate</button>
+      </div>
+
+      <!-- PREDICT TAB -->
+      <div id="tab-predict" class="tab-content tab-content--active">
+        <p class="tab-desc">
+          Type a phrase and the model will predict the most likely next words.
+        </p>
+        <div class="input-row">
+          <div class="input-wrap">
+            <input id="predict-input" type="text"
+              placeholder="the transformer model uses…"
+              autocomplete="off" spellcheck="false" />
+            <kbd>↵</kbd>
+          </div>
+          <button id="predict-btn" class="btn btn--primary">Predict</button>
+        </div>
+
+        <div class="slider-row">
+          <label>Temperature <span id="temp-val">0.8</span></label>
+          <input id="temp-slider" type="range" min="0.1" max="2.0" step="0.1" value="0.8" />
+          <span class="slider-hint">low = focused · high = creative</span>
+        </div>
+
+        <div class="slider-row">
+          <label>Predict next <span id="nwords-val">1</span> word(s)</label>
+          <input id="nwords-slider" type="range" min="1" max="20" step="1" value="1" />
+          <span class="slider-hint">1 = single next word · 20 = full sentence</span>
+        </div>
+
+        <div id="predict-results" class="results-area" hidden>
+          <div class="results-header">
+            <span class="results-label">Top predictions for next word</span>
+            <span id="predict-context" class="context-badge"></span>
+          </div>
+          <div id="predict-bars" class="bar-chart"></div>
+        </div>
+
+        <div id="predict-sequence-wrap" class="results-area sequence-area" hidden>
+          <div class="results-header">
+            <span class="results-label">Predicted sequence</span>
+          </div>
+          <div id="predict-sequence-output" class="gen-output"></div>
+        </div>
+
+        <div id="predict-loader" class="loader" hidden>
+          <span class="spinner"></span> Inferring…
+        </div>
+
+        <div class="quick-phrases">
+          <span class="qp-label">Try:</span>
+          <button class="chip" data-text="the transformer model uses">the transformer model uses</button>
+          <button class="chip" data-text="attention scores are computed by">attention scores are computed by</button>
+          <button class="chip" data-text="positional encoding adds information">positional encoding adds information</button>
+          <button class="chip" data-text="layer normalization stabilizes">layer normalization stabilizes</button>
+        </div>
+      </div>
+
+      <!-- GENERATE TAB -->
+      <div id="tab-generate" class="tab-content">
+        <p class="tab-desc">
+          Start a sentence and the model will continue it word-by-word.
+        </p>
+        <div class="input-row">
+          <div class="input-wrap">
+            <input id="gen-input" type="text"
+              placeholder="the encoder processes the input…"
+              autocomplete="off" spellcheck="false" />
+            <kbd>↵</kbd>
+          </div>
+          <button id="gen-btn" class="btn btn--primary">Generate</button>
+        </div>
+
+        <div class="controls-row">
+          <div class="slider-row">
+            <label>Temperature <span id="gen-temp-val">0.8</span></label>
+            <input id="gen-temp" type="range" min="0.1" max="2.0" step="0.1" value="0.8" />
+          </div>
+          <div class="slider-row">
+            <label>Words to generate <span id="steps-val">8</span></label>
+            <input id="steps-slider" type="range" min="1" max="20" step="1" value="8" />
+          </div>
+        </div>
+
+        <div id="gen-results" class="results-area" hidden>
+          <div class="results-header">
+            <span class="results-label">Generated continuation</span>
+          </div>
+          <div id="gen-output" class="gen-output"></div>
+        </div>
+
+        <div id="gen-loader" class="loader" hidden>
+          <span class="spinner"></span> Generating…
+        </div>
+
+        <div class="quick-phrases">
+          <span class="qp-label">Try:</span>
+          <button class="chip" data-gen="the attention mechanism allows">the attention mechanism allows</button>
+          <button class="chip" data-gen="multi head attention runs">multi head attention runs</button>
+          <button class="chip" data-gen="training a transformer requires">training a transformer requires</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── RIGHT PANEL: Concept Notes ── -->
+    <aside class="notes-panel">
+      <h2 class="panel-title">Key Concepts</h2>
+      <div class="concept-list">
+        <details class="concept" open>
+          <summary>Self-Attention</summary>
+          <p>Each token attends to every other token via Query, Key, Value projections. Score = QKᵀ / √d_k, then softmax → weighted sum of V.</p>
+        </details>
+        <details class="concept">
+          <summary>Causal Mask</summary>
+          <p>A lower-triangular mask prevents position <em>i</em> from attending to positions &gt; i, enabling autoregressive (left-to-right) generation.</p>
+        </details>
+        <details class="concept">
+          <summary>Positional Encoding</summary>
+          <p>Transformers have no recurrence, so sinusoidal PE injects position info: PE(pos,2i) = sin(pos/10000^(2i/d)).</p>
+        </details>
+        <details class="concept">
+          <summary>Multi-Head Attention</summary>
+          <p>Run h attention functions in parallel on d_model/h subspaces. Concatenate → linear. Lets the model attend to different relationship types simultaneously.</p>
+        </details>
+        <details class="concept">
+          <summary>Residual + LayerNorm</summary>
+          <p>x = x + Sublayer(LayerNorm(x)). Residuals ease gradient flow; LayerNorm stabilises activations across the feature dimension.</p>
+        </details>
+        <details class="concept">
+          <summary>Temperature</summary>
+          <p>Logits are divided by T before softmax. T&lt;1 sharpens the distribution (more confident), T&gt;1 flattens it (more random).</p>
+        </details>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <span>Built from scratch · PyTorch + Flask · Word-level tokeniser</span>
+    <span class="sep">·</span>
+    <span>Assignment 2 — Transformer Demo</span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
