@@ -1,129 +1,126 @@
 # Mini Transformer — Next Word Prediction
 
-A decoder-only Transformer built **from scratch** — no HuggingFace, no shortcuts.  
-Pure PyTorch for the model, Flask for the API, vanilla HTML/CSS/JS for the UI.
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.2.2-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-3.0.3-000000?style=flat-square&logo=flask&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
+![No HuggingFace](https://img.shields.io/badge/HuggingFace-none-FFD21E?style=flat-square&logo=huggingface&logoColor=black)
+![From Scratch](https://img.shields.io/badge/built-from%20scratch-brightgreen?style=flat-square)
 
-> 🚀 **Live Demo:** _coming soon_ <!-- replace with your deployment URL -->
-
----
-
-## Features
-
-- 🔤 **Predict next word** — see top-k candidates with probability bars
-- 🔢 **Predict next n words** — slider to chain up to 20 autoregressive predictions
-- ✍️ **Generate text** — free-form continuation with temperature control
-- 🌡️ **Temperature control** — tune between focused and creative outputs
-- ⚡ **Click to build** — click any predicted word to append it and keep predicting
+> A Transformer built **from scratch** as part of my deep learning journey.  
+> No HuggingFace, no pretrained weights, no shortcuts.  
+> Pure PyTorch + Flask + vanilla HTML/CSS/JS, fully Dockerized.
 
 ---
 
-## Project Structure
+## What This Is
 
-```
-genAI assignment/
-├── transformer.py          # Model definition, training loop, Flask API
-├── requirements.txt
-├── Dockerfile
-├── docker-compose.yml
-├── README.md
-└── static/
-    ├── index.html          # Frontend UI
-    ├── style.css
-    └── app.js
-```
+A hands-on implementation of a **decoder-style Transformer** trained on an NLP corpus to perform next-word prediction and autoregressive text generation. Every component — tokenizer, positional encoding, multi-head self-attention, feed-forward network, training loop — is written from scratch using only PyTorch.
+
+A Flask REST API exposes the model, and a polished web UI lets you interact with it in real time: type a phrase, see top-k predictions ranked by probability, adjust temperature, and watch the model generate continuations word by word.
 
 ---
 
 ## Architecture
 
 ```
-Input Tokens
-     ↓
-Token Embedding  (d_model = 64)
-     ↓
-Positional Encoding  (sinusoidal, Vaswani et al. 2017)
-     ↓
+Input Tokens  (word-level tokenizer)
+      ↓
+Token Embedding          d_model = 64
+      ↓
+Positional Encoding      sinusoidal (Vaswani et al., 2017)
+      ↓
 Transformer Block × 3
   ├─ Pre-LayerNorm
-  ├─ Multi-Head Self-Attention  (4 heads, causal mask)
+  ├─ Multi-Head Self-Attention   4 heads, causal mask, d_k = 16
   ├─ Residual connection
   ├─ Pre-LayerNorm
-  ├─ Feed-Forward Network  (d_ff = 256, GELU activation)
+  ├─ Feed-Forward Network        d_ff = 256, GELU activation
   └─ Residual connection
-     ↓
+      ↓
 Final LayerNorm
-     ↓
-Linear Head  (→ vocab_size logits)
-     ↓
-Softmax → Next-token probabilities
+      ↓
+Linear Head              → vocab_size
+      ↓
+Softmax → next-token probability distribution
 ```
 
-**Hyperparameters**
+### Hyperparameters
 
-| Parameter | Value |
-|-----------|-------|
-| d_model | 64 |
-| Attention heads | 4 |
-| Transformer layers | 3 |
-| Feed-forward dim | 256 |
-| Max sequence length | 64 |
-| Dropout | 0.1 |
-| Optimizer | AdamW |
-| Training epochs | 300 |
-
----
-
-## ⚠️ Important: Model Scope
-
-This model is trained **only on the small NLP/Transformer corpus** defined in `transformer.py`.  
-Its vocabulary is ~150 words. It will only predict words it has seen during training — any unknown word is mapped to `<UNK>`. It is not a general-purpose language model.
+| Parameter   | Value             |
+|-------------|-------------------|
+| d_model     | 64                |
+| n_heads     | 4                 |
+| n_layers    | 3                 |
+| d_ff        | 256               |
+| seq_len     | 12                |
+| dropout     | 0.1               |
+| optimizer   | AdamW             |
+| scheduler   | CosineAnnealingLR |
+| epochs      | 300               |
+| batch_size  | 32                |
+| lr          | 3e-3              |
 
 ---
 
-## Running with Docker (recommended)
+## Project Structure
+
+```
+mini-transformer-from-scratch/
+├── transformer.py          # Model, tokenizer, training loop, Flask API
+├── requirements.txt        # torch, flask, flask-cors
+├── Dockerfile              # Multi-stage build (builder + slim runtime)
+├── docker-compose.yml      # One-command setup with persistent model volume
+├── README.md
+└── static/
+    ├── index.html          # UI shell with architecture diagram panel
+    ├── style.css           # Dark-themed, JetBrains Mono + Syne fonts
+    └── app.js              # Fetch calls, tab switching, slider bindings
+```
+
+---
+
+## Running the Project
+
+### Option 1 — Docker (Recommended)
 
 ```bash
-# Build and start
+# Build and start (first run trains the model, ~1 min)
 docker compose up --build
 
-# First run trains the model (~1 min).
-# Subsequent runs load the saved model.pkl from the volume.
+# Open the web UI
+open http://localhost:5000
 
-# Open in browser
-http://localhost:5000
-
-# Stop
+# Subsequent runs skip training — model loaded from the Docker volume
 docker compose down
 ```
 
----
-
-## Running Locally (no Docker)
+### Option 2 — Local (no Docker)
 
 ```bash
 pip install -r requirements.txt
 python transformer.py
-
-# Open in browser
-http://localhost:5000
+# Open http://localhost:5000
 ```
+
+On first run, the model trains for 300 epochs and is saved to `model.pkl`. Subsequent starts load the checkpoint automatically.
 
 ---
 
 ## API Reference
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET  | `/api/status`   | Health check + vocab size |
-| POST | `/api/predict`  | Top-k next-word predictions + optional n-word sequence |
-| POST | `/api/generate` | Autoregressive text continuation |
-| GET  | `/api/vocab`    | Vocab size + sample words |
+| Method | Endpoint         | Description                           |
+|--------|------------------|---------------------------------------|
+| GET    | `/api/status`    | Health check + vocab size             |
+| POST   | `/api/predict`   | Top-k next-word predictions           |
+| POST   | `/api/generate`  | Autoregressive text continuation      |
+| GET    | `/api/vocab`     | Vocab size + random sample of words   |
 
 ### POST `/api/predict`
 
 ```json
 {
-  "text": "the transformer model uses",
+  "text": "the transformer model",
   "top_k": 8,
   "temperature": 0.8,
   "n_words": 5
@@ -134,22 +131,20 @@ http://localhost:5000
 ```json
 {
   "predictions": [
-    { "word": "self", "probability": 0.42 },
-    { "word": "attention", "probability": 0.31 }
+    { "word": "uses", "probability": 0.312 },
+    { "word": "learns", "probability": 0.201 }
   ],
-  "predicted_sequence": ["self", "attention", "to", "process", "sequences"],
-  "input_tokens": 4,
+  "predicted_sequence": ["uses", "self", "attention", "to", "process"],
+  "input_tokens": 3,
   "n_words": 5
 }
 ```
-
-> `n_words` is optional (default: `1`). When > 1, the model greedily chains top-1 predictions to return a full sequence. The `predictions` array always shows the top-k distribution for the **first** next word only.
 
 ### POST `/api/generate`
 
 ```json
 {
-  "text": "attention scores are computed by",
+  "text": "attention scores are",
   "steps": 10,
   "temperature": 0.9
 }
@@ -158,57 +153,43 @@ http://localhost:5000
 **Response:**
 ```json
 {
-  "generated_words": ["multiplying", "queries", "and", "keys"],
+  "generated_words": ["computed", "by", "multiplying", "queries", "and", "keys"],
   "full_text": "attention scores are computed by multiplying queries and keys"
 }
 ```
-
-> **Predict vs Generate:** `/predict` is deterministic (argmax for sequence) and shows probabilities. `/generate` samples stochastically (multinomial) for more varied output.
-
----
-
-## Deployment
-
-### Railway (recommended — easiest)
-```bash
-npm install -g @railway/cli
-railway login
-railway init
-railway up
-```
-Uses your `Dockerfile` automatically. Free tier: 500 hrs/month.
-
-### Render
-1. Push this repo to GitHub
-2. Go to [render.com](https://render.com) → New → Web Service
-3. Connect your repo → Runtime: **Docker** → Port: **5000**
-4. Deploy
-
-### Hugging Face Spaces
-```bash
-pip install huggingface_hub
-huggingface-cli login
-```
-Create a new Space with **Docker** SDK and push this repo. Free, permanent URL, great for ML demos.
 
 ---
 
 ## Key Concepts
 
-| Concept | Explanation |
-|---------|-------------|
-| Self-Attention | Each token attends to all others via Q·Kᵀ/√d_k, then takes a weighted sum of V |
-| Causal Mask | Lower-triangular mask prevents attending to future tokens (autoregressive) |
-| Positional Encoding | Sinusoidal signals injected so the model knows token order |
-| Multi-Head Attention | h parallel attention functions on d_model/h dimensional subspaces |
-| Residual Connections | x = x + Sublayer(x) — lets gradients flow through depth |
-| LayerNorm | Normalises across the feature dimension; stabilises deep network training |
-| Temperature | Divide logits by T before softmax — T < 1 = sharp, T > 1 = random |
-| AdamW | Adam + decoupled weight decay; prevents overfitting in small models |
-| n-word prediction | Autoregressive chaining: feed top-1 prediction back as input, repeat n times |
+| Concept | What it does |
+|---|---|
+| **Self-Attention** | Each token computes Q·Kᵀ/√d_k scores against all others, then takes a weighted sum of V |
+| **Causal Mask** | Lower-triangular mask prevents any token from attending to future positions |
+| **Positional Encoding** | Sinusoidal signals (sin/cos at varying frequencies) tell the model where each token sits |
+| **Multi-Head Attention** | h parallel attention heads, each in a d_model/h subspace, capture diverse relationships |
+| **Residual Connections** | x = x + Sublayer(x) — enables gradient flow through deep stacks |
+| **Pre-LayerNorm** | Normalize before each sublayer (more stable than post-LN for small models) |
+| **Temperature** | Divide logits by T before softmax — T < 1 sharpens distribution, T > 1 flattens it |
+| **AdamW** | Adam optimizer with decoupled weight decay to prevent overfitting |
+| **CosineAnnealing** | Gradually decays learning rate following a cosine curve over training |
 
 ---
 
-## License
+## Implementation Notes
 
-MIT
+- **No HuggingFace / no pretrained weights** — every weight is trained from scratch on the bundled NLP corpus (~40 sentences, ~300 unique tokens).
+- **Word-level tokenizer** built manually: maps unique lowercase words to integer indices, handles `<PAD>` and `<UNK>` tokens.
+- **Multi-stage Docker build** keeps the runtime image lean by separating the pip install layer from the application layer.
+- **Model persistence** via Docker named volume (`model_data`) — the `.pkl` checkpoint survives container restarts.
+- **Temperature + top-k sampling** exposed via UI sliders for interactive experimentation.
+
+---
+
+## Requirements
+
+![torch](https://img.shields.io/badge/torch-2.2.2-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)
+![flask](https://img.shields.io/badge/flask-3.0.3-000000?style=flat-square&logo=flask&logoColor=white)
+![flask--cors](https://img.shields.io/badge/flask--cors-4.0.1-lightgrey?style=flat-square)
+
+Python 3.11+. No GPU required — CPU-only PyTorch build.
